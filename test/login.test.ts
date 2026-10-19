@@ -78,3 +78,14 @@ describe("scheduled entry point", () => {
     await expect(runScheduled()).resolves.toBeUndefined();
   });
 });
+
+describe("test email (transport spike)", () => {
+  it("requires a session and sends through the email dependency", async () => {
+    const ctx = setup();
+    expect((await ctx.fetch("/admin/test-email?to=a@b.test", { method: "POST" })).status).toBe(302);
+    const { cookie } = await ctx.login();
+    const res = await ctx.fetch("/admin/test-email?to=a@b.test", { method: "POST", cookie });
+    expect(res.status).toBe(200);
+    expect(ctx.sent.map((e) => e.to)).toEqual(["a@b.test"]);
+  });
+});

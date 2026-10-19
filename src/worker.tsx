@@ -59,6 +59,18 @@ export function createWorker(deps: Deps): Worker {
     return c.html(<ListPage opportunities={results} />);
   });
 
+  // Transport spike (#12): lets a signed-in owner prove the deployed sender works.
+  app.post("/admin/test-email", async (c) => {
+    const to = new URL(c.req.url).searchParams.get("to");
+    if (!to) return c.text("Missing ?to=address", 400);
+    try {
+      await deps.sendEmail({ to, subject: "GrantSearch test email", text: "Sent from the GrantSearch Worker." });
+    } catch (err) {
+      return c.text(`Send failed: ${err instanceof Error ? err.message : err}`, 502);
+    }
+    return c.text(`Sent to ${to}`);
+  });
+
   return {
     fetch: app.fetch,
     // The detail and digest jobs arrive in later tickets.

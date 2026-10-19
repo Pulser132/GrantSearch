@@ -1,5 +1,9 @@
 # Copy to .dev.vars for local `wrangler dev`. In production use:
 #   npx wrangler secret put SHARED_PASSWORD
 #   npx wrangler secret put SESSION_SECRET
+#   npx wrangler secret put GMAIL_USER
+#   npx wrangler secret put GMAIL_APP_PASSWORD
 SHARED_PASSWORD=change-me
 SESSION_SECRET=change-me-to-a-long-random-string
+GMAIL_USER=sender@gmail.com
+GMAIL_APP_PASSWORD=sixteenletterapppw
