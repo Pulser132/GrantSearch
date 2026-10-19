@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE – GrantSearch list &amp; detail</title>
+<!--
+  PROTOTYPE (throwaway). Issue #9: how should the opportunity list and detail page look for Authority staff?
+  Three structurally different variants of the same list + detail, switched with ?variant=A|B|C
+  (or the bottom bar / ← → keys). Fake data, in-memory state, no server. Open this file by double-click.
+    A  Dense table, detail in a side drawer
+    B  Filter sidebar + cards, detail as its own page
+    C  Grouped by deadline, split-pane master/detail
+  "Today" is frozen at 2026-10-19 so day counts are stable.
+-->
+<style>
+:root{--ink:#1c2430;--mute:#667085;--line:#e3e7ee;--bg:#f6f7f9;--card:#fff;--acc:#0b6bcb;--acc-bg:#e8f1fc;--warn:#b54708;--warn-bg:#fef0c7;--ok:#067647;--bad:#b42318;--bad-bg:#fee4e2}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);padding-bottom:70px}
+a{color:var(--acc)}
+button,select,input{font:inherit}
+.top{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.brand{font-weight:700;font-size:16px}
+.top nav a{margin-right:14px;text-decoration:none;color:var(--mute)} .top nav a.on{color:var(--ink);font-weight:600}
+.banner{background:var(--acc-bg);padding:7px 20px;font-size:13px}
+.fresh{display:flex;gap:8px;flex-wrap:wrap;padding:8px 20px;background:#fff;border-bottom:1px solid var(--line);font-size:12px}
+.src{border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--mute)}
+.src b{color:var(--ink)} .src.stale{background:var(--warn-bg);border-color:#f7c66b;color:var(--warn)} .src.stale b{color:var(--warn)}
+.wrap{padding:16px 20px;max-width:1400px;margin:0 auto}
+.tag{display:inline-block;border-radius:4px;padding:0 6px;font-size:12px;font-weight:600;border:1px solid var(--line);background:#fff;white-space:nowrap}
+.t-grant{color:var(--ok);border-color:#a6e3c2;background:#ecfdf3}.t-loan{color:var(--warn);border-color:#f7c66b;background:var(--warn-bg)}.t-forgiveness{color:#5925dc;border-color:#d9d6fe;background:#f4f3ff}
+.st-forecasted{color:#175cd3}.st-posted{color:var(--ok)}.st-closed{color:var(--mute)}
+.soon{color:var(--bad);font-weight:600}
+.mute{color:var(--mute)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.bar select,.bar input[type=text]{padding:6px 8px;border:1px solid #cdd3dd;border-radius:6px;background:#fff}
+.bar input[type=text]{min-width:220px}
+.chip{display:inline-flex;gap:4px;align-items:center;border:1px solid #cdd3dd;border-radius:99px;padding:2px 10px;background:#fff;cursor:pointer;font-size:13px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.hint{background:var(--warn-bg);border:1px solid #f7c66b;border-radius:6px;padding:6px 10px;margin:8px 0;font-size:13px}
+.hint button,.link{background:none;border:0;color:var(--acc);text-decoration:underline;cursor:pointer;padding:0}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line)}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.03em;cursor:pointer;white-space:nowrap;background:#fafbfc}
+tr.row{cursor:pointer} tr.row:hover{background:#f3f8fe} tr.sel{background:var(--acc-bg)}
+tr.dim td{opacity:.55}
+.filtered{font-size:11px;color:var(--mute);border:1px dashed #98a2b3;border-radius:4px;padding:0 4px;margin-left:4px}
+/* variant A drawer */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:#fff;border-left:1px solid var(--line);box-shadow:-8px 0 24px #0002;padding:18px 20px;overflow:auto;z-index:5}
+/* variant B */
+.b-grid{display:grid;grid-template-columns:230px 1fr;gap:20px}
+.side{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;align-self:start}
+.side h4{margin:14px 0 4px;font-size:12px;text-transform:uppercase;color:var(--mute)} .side h4:first-child{margin-top:0}
+.side label{display:block;padding:1px 0}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+.card:hover{border-color:var(--acc)}
+.card h3{margin:0 0 4px;font-size:15px}
+.card .meta{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px}
+/* variant C */
+.c-grid{display:grid;grid-template-columns:minmax(320px,2fr) 3fr;gap:16px;align-items:start}
+.c-list{background:#fff;border:1px solid var(--line);border-radius:8px;max-height:calc(100vh - 220px);overflow:auto}
+.grp{position:sticky;top:0;background:#f2f4f7;padding:5px 12px;font-size:12px;font-weight:700;text-transform:uppercase;color:var(--mute);border-bottom:1px solid var(--line)}
+.item{padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.item:hover{background:#f3f8fe}.item.sel{background:var(--acc-bg)}
+.item .tt{font-weight:600}
+.c-detail{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px 20px;position:sticky;top:10px}
+/* detail */
+.d h2{margin:0 0 6px;font-size:19px;line-height:1.25}
+.d dl{display:grid;grid-template-columns:130px 1fr;gap:5px 12px;margin:14px 0}
+.d dt{color:var(--mute)} .d dd{margin:0}
+.d .desc{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.btn{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;border-radius:6px;padding:7px 12px;border:0;cursor:pointer}
+.btn.sec{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+.x{float:right;background:none;border:0;font-size:20px;cursor:pointer;color:var(--mute)}
+#switcher{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#101828;color:#fff;border-radius:99px;padding:6px 8px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 16px #0006;z-index:9}
+#switcher button{background:#344054;color:#fff;border:0;border-radius:99px;width:30px;height:30px;cursor:pointer}
+@media(max-width:800px){.b-grid,.c-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="switcher"><button id="prev" aria-label="previous">←</button><span id="vlabel"></span><button id="next" aria-label="next">→</button></div>
+
+<script>
+/* ============ Pure module: data + filtering (liftable) ============ */
+const TODAY = new Date('2026-10-19T12:00:00');
+const dayDiff = iso => iso ? Math.round((new Date(iso + 'T12:00:00') - TODAY) / 864e5) : null;
+
+const SOURCES = [
+  { id: 'Grants.gov',  agencyKind: 'Federal',      minutesAgo: 12  },
+  { id: 'PENNVEST',    agencyKind: 'Pennsylvania', minutesAgo: 41  },
+  { id: 'DCED / CFA',  agencyKind: 'Pennsylvania', minutesAgo: 312 }   // > 3h => stale badge (#7)
+];
+const STALE_MIN = 180;
+
+const ELIG = 'City or township governments; County governments; Other (municipal authorities)';
+const OPPS = [
+ { id:'g1', source:'Grants.gov', number:'EPA-OW-OWM-26-01', title:'Clean Watersheds Needs Survey Implementation – Wastewater Infrastructure Planning', agency:'Environmental Protection Agency', type:'grant', status:'posted', open:'2026-09-02', close:'2026-11-12', ceiling:2500000, floor:250000, total:18000000, awards:9, cost:'20% non-federal match', elig:ELIG, relevant:true,  matched:['wastewater'], desc:'Supports planning and design of publicly owned wastewater treatment works, including sanitary sewer rehabilitation and inflow and infiltration reduction. Applicants must demonstrate an adopted capital plan.' },
+ { id:'g2', source:'Grants.gov', number:'EPA-OW-26-CSO-02', title:'Combined Sewer Overflow Control – Stormwater Green Infrastructure Pilot', agency:'Environmental Protection Agency', type:'grant', status:'forecasted', open:null, close:null, ceiling:0, floor:0, total:12000000, awards:6, cost:'Not stated', elig:ELIG, relevant:true, matched:['stormwater','sewer'], desc:'Forecast. Pilot funding for green infrastructure that reduces combined sewer overflows. Final notice expected winter 2026-27.' },
+ { id:'g3', source:'Grants.gov', number:'HUD-CPD-26-RES', title:'Community Resilience: Stormwater and Sewer Infrastructure Hardening', agency:'Dept. of Housing and Urban Development', type:'grant', status:'posted', open:'2026-08-20', close:'2026-10-30', ceiling:5000000, floor:500000, total:40000000, awards:10, cost:'25% match', elig:ELIG, relevant:true, matched:['stormwater','sewer'], desc:'Funds retrofit of storm and sewer assets in low- and moderate-income service areas.' },
+ { id:'g4', source:'Grants.gov', number:'FEMA-HMA-26-PFAS', title:'PFAS Source Reduction for Municipal Wastewater Utilities', agency:'Environmental Protection Agency', type:'grant', status:'posted', open:'2026-10-01', close:'2027-01-15', ceiling:1200000, floor:0, total:9000000, awards:8, cost:'None', elig:ELIG, relevant:true, matched:['PFAS','wastewater'], desc:'Industrial pretreatment and monitoring programs that reduce PFAS entering publicly owned treatment works, plus biosolids management.' },
+ { id:'g5', source:'Grants.gov', number:'USDA-RUS-26-BIO', title:'Biosolids Handling Upgrades for Rural Utilities', agency:'USDA Rural Utilities Service', type:'loan', status:'posted', open:'2026-07-01', close:'2027-03-31', ceiling:0, floor:0, total:0, awards:0, cost:'Not stated', elig:'Other (rural utilities)', relevant:true, matched:['biosolids'], desc:'Low-interest loan for upgrading biosolids digestion and dewatering facilities.' },
+ { id:'g6', source:'Grants.gov', number:'DOE-EERE-26-WWT', title:'Energy Efficiency in Wastewater Treatment (Forecast)', agency:'Dept. of Energy', type:'grant', status:'forecasted', open:null, close:'2027-04-20', ceiling:800000, floor:100000, total:6000000, awards:7, cost:'50% match', elig:ELIG, relevant:true, matched:['wastewater'], desc:'Forecast for blower, aeration and pumping efficiency retrofits at treatment plants.' },
+ { id:'g7', source:'Grants.gov', number:'NIH-R21-26-0881', title:'Wastewater Surveillance for Community Pathogen Monitoring', agency:'National Institutes of Health', type:'grant', status:'posted', open:'2026-09-15', close:'2026-12-05', ceiling:275000, floor:0, total:3000000, awards:11, cost:'None', elig:'Universities; Nonprofits', relevant:false, matched:['wastewater'], desc:'Research grant. Not open to municipal authorities (eligibility excludes codes 01/02/25/99).' },
+ { id:'g8', source:'Grants.gov', number:'DOS-ECA-26-SW', title:'Stormwater Fellowship Exchange Program', agency:'Dept. of State', type:'grant', status:'posted', open:'2026-09-10', close:'2026-11-01', ceiling:90000, floor:0, total:900000, awards:10, cost:'None', elig:'Nonprofits', relevant:false, matched:['stormwater'], desc:'Exchange fellowship; not a capital funding program.' },
+ { id:'g9', source:'Grants.gov', number:'EPA-OW-25-SEW-09', title:'Sewer Overflow and Stormwater Reuse Grants (FY25 round)', agency:'Environmental Protection Agency', type:'grant', status:'closed', open:'2026-04-01', close:'2026-08-28', ceiling:3000000, floor:300000, total:28000000, awards:12, cost:'20% match', elig:ELIG, relevant:true, matched:['sewer','stormwater'], desc:'Round closed 2026-08-28. Kept for reference; shown under "closed".' },
+ { id:'p1', source:'PENNVEST', number:'—', title:'PENNVEST Traditional Funding: Q4 application cut-off', agency:'PENNVEST', type:'loan', status:'posted', open:null, close:'2026-10-28', ceiling:11000000, floor:0, total:0, awards:0, cost:'Not stated', elig:'Municipalities and municipal authorities', relevant:true, matched:[], desc:'Loan (reduced-interest, grant or principal forgiveness possible after affordability analysis). Apply through the PV Portal by the cut-off; board acts Jan 20, 2027.' },
+ { id:'p2', source:'PENNVEST', number:'—', title:'PENNVEST Small Project Program (loans up to $500,000)', agency:'PENNVEST', type:'loan', status:'posted', open:null, close:null, ceiling:500000, floor:0, total:0, awards:0, cost:'Not stated', elig:'Communities of 12,000 or fewer', relevant:true, matched:[], desc:'Loans only; staff decision goal two weeks after submittal. Page does not state a window.' },
+ { id:'p3', source:'DCED / CFA', number:'—', title:'Local Share Account – Statewide: 2026 application window', agency:'DCED / Commonwealth Financing Authority', type:'grant', status:'posted', open:'2026-09-01', close:'2026-11-30', ceiling:0, floor:0, total:0, awards:0, cost:'Not stated', elig:'Municipal authorities among eligible applicants', relevant:true, matched:[], desc:'Window per CFA schedule PDF (may be stale). Guidelines do not name sewer work explicitly.' },
+ { id:'p4', source:'DCED / CFA', number:'—', title:'H2O PA – Sanitary Sewer Projects', agency:'DCED / Commonwealth Financing Authority', type:'grant', status:'closed', open:null, close:null, ceiling:20000000, floor:500000, total:0, awards:0, cost:'50% match', elig:'Municipal authorities', relevant:true, matched:[], desc:'Shown as closed on the CFA schedule. No 2026 round found.' }
+];
+
+const ANY_OPEN = 'active';
+const matchKind = o => o.cost === 'None' ? 'none' : o.cost === 'Not stated' ? 'unknown' : 'required';
+function filterOpps(opps, s) {
+  const q = s.q.trim().toLowerCase();
+  const terms = [...s.chips, ...(q ? [q] : [])].map(t => t.toLowerCase());
+  const base = opps.filter(o => {
+    if (s.status === ANY_OPEN ? o.status === 'closed' : o.status !== s.status) return false;
+    if (s.funding && o.type !== s.funding) return false;
+    if (s.source && o.source !== s.source) return false;
+    if (s.match && matchKind(o) !== s.match) return false;
+    if (s.deadline) { const d = dayDiff(o.close); if (d === null || d < 0 || d > +s.deadline) return false; }
+    const hay = (o.title + ' ' + o.desc + ' ' + o.agency).toLowerCase();
+    return terms.every(t => hay.includes(t));
+  });
+  const shown = s.showFiltered ? base : base.filter(o => o.relevant);
+  return { shown, hiddenCount: base.length - base.filter(o => o.relevant).length };
+}
+const byClose = (a, b) => (a.close ?? '9999') < (b.close ?? '9999') ? -1 : 1;
+const money = n => n ? '$' + n.toLocaleString() : 'not stated';
+function range(o) {
+  if (!o.ceiling && !o.floor) return 'not stated';
+  return o.floor ? `${money(o.floor)} – ${money(o.ceiling)}` : `up to ${money(o.ceiling)}`;
+}
+function agoText(min) { return min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} h ago`; }
+
+/* ============ Throwaway page shell ============ */
+const state = { q:'', chips:[], funding:'', source:'', match:'', status:ANY_OPEN, deadline:'', showFiltered:false, selected:null, sort:'close' };
+const KEYWORDS = ['sewer','wastewater','stormwater','PFAS','biosolids','combined sewer','inflow'];
+const VARIANTS = { A:'Dense table + drawer', B:'Sidebar + cards + detail page', C:'Grouped by deadline + split pane' };
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const variant = () => { const v = new URLSearchParams(location.search).get('variant'); return VARIANTS[v] ? v : 'A'; };
+
+const typeTag = t => `<span class="tag t-${t}">${t === 'forgiveness' ? 'principal forgiveness' : t}</span>`;
+const statusLabel = s => s === 'posted' ? 'open' : s;
+const statusTxt = o => `<span class="st-${o.status}">${statusLabel(o.status)}</span>`;
+function closeTxt(o, long) {
+  if (!o.close) return o.status === 'forecasted' ? '<span class="mute">TBD (forecast)</span>' : '<span class="mute">rolling / no date</span>';
+  const d = dayDiff(o.close);
+  const when = d < 0 ? `closed ${-d}d ago` : d === 0 ? 'today' : `in ${d}d`;
+  return `<span class="${d >= 0 && d <= 14 ? 'soon' : ''}">${o.close}${long ? ' · ' + when : ' <span class="mute">(' + when + ')</span>'}</span>`;
+}
+const filteredBadge = o => o.relevant ? '' : '<span class="filtered" title="Keyword matched, but not eligible/relevant">filtered-out</span>';
+
+function chrome(inner) {
+  const stale = SOURCES.filter(s => s.minutesAgo > STALE_MIN);
+  return `
+  <div class="top"><span class="brand">GrantSearch</span>
+    <nav><a class="on" href="#">Opportunities</a><a href="#" onclick="alert('Core funding programs page – see issue #10');return false">Core funding programs</a></nav>
+    <span class="mute" style="margin-left:auto">Municipal Sewer Authority · shared login</span></div>
+  <div class="banner">Rolling and formula money (USDA RD, WIFIA, PENNVEST, State CDBG…) is not listed below – see <a href="#" onclick="alert('Core funding programs page – see issue #10');return false">Core funding programs</a>.</div>
+  <div class="fresh"><span class="mute">Last updated:</span>${SOURCES.map(s => `<span class="src ${s.minutesAgo > STALE_MIN ? 'stale' : ''}"><b>${s.id}</b> ${agoText(s.minutesAgo)}${s.minutesAgo > STALE_MIN ? ' – STALE, last good refresh' : ''}</span>`).join('')}
+    ${stale.length ? `<span class="mute">Results from stale sources may be out of date.</span>` : ''}</div>
+  <div class="wrap">${inner}</div>`;
+}
+
+function opt(val, label, cur) { return `<option value="${val}" ${val === cur ? 'selected' : ''}>${label}</option>`; }
+function filterControls(layout) {
+  const sel = (key, opts) => `<select data-k="${key}">${opts.map(([v, l]) => opt(v, l, state[key])).join('')}</select>`;
+  const fund = sel('funding', [['', 'Any funding type'], ['grant', 'Grant'], ['loan', 'Loan'], ['forgiveness', 'Principal forgiveness']]);
+  const src = sel('source', [['', 'Any source']].concat(SOURCES.map(s => [s.id, s.id])));
+  const stat = sel('status', [[ANY_OPEN, 'Open + forecasted (not closed)'], ['posted', 'Open'], ['forecasted', 'Forecasted'], ['closed', 'Closed']]);
+  const mt = sel('match', [['', 'Any matching requirement'], ['none', 'No match required'], ['required', 'Match required'], ['unknown', 'Match not stated']]);
+  const dl = sel('deadline', [['', 'Any deadline'], ['30', 'Closes ≤ 30 days'], ['60', '≤ 60 days'], ['90', '≤ 90 days']]);
+  const search = `<input type="text" id="q" data-k="q" placeholder="Search title, description, agency…" value="${esc(state.q)}">`;
+  const chips = KEYWORDS.map(k => `<span class="chip ${state.chips.includes(k) ? 'on' : ''}" data-chip="${k}">${k}</span>`).join('');
+  const tog = `<label><input type="checkbox" data-k="showFiltered" ${state.showFiltered ? 'checked' : ''}> show filtered-out</label>`;
+  if (layout === 'side') return `
+    <h4>Search</h4>${search}<h4>Keywords (AND)</h4><div style="display:flex;gap:4px;flex-wrap:wrap">${chips}</div>
+    <h4>Status</h4>${stat}<h4>Funding type</h4>${fund}<h4>Source</h4>${src}<h4>Deadline</h4>${dl}<h4>Matching funds</h4>${mt}<h4>&nbsp;</h4>${tog}`;
+  return `<div class="bar">${search}${stat}${fund}${src}${mt}${dl}${tog}</div><div class="bar"><span class="mute">Keywords:</span>${chips}</div>`;
+}
+function hintFor(res) {
+  const active = state.q || state.chips.length;
+  if (state.showFiltered || !res.hiddenCount) return '';
+  return `<div class="hint">${res.hiddenCount} more match${res.hiddenCount > 1 ? 'es are' : ' is'} marked filtered-out (not eligible / no title keyword). <button data-k="showFiltered" data-set="1">Include them</button></div>`;
+}
+
+function detailHTML(o, withClose) {
+  return `<div class="d">${withClose ? '<button class="x" data-close="1" aria-label="close">×</button>' : ''}
+  <div>${typeTag(o.type)} ${statusTxt(o)} ${filteredBadge(o)}</div>
+  <h2>${esc(o.title)}</h2>
+  <div class="mute">${esc(o.agency)} · via ${esc(o.source)}</div>
+  <dl>
+   <dt>Closes</dt><dd>${closeTxt(o, true)}</dd>
+   <dt>Opened</dt><dd>${o.open || '—'}</dd>
+   <dt>Award range</dt><dd>${range(o)}</dd>
+   <dt>Total funding</dt><dd>${money(o.total)}${o.awards ? ` · ${o.awards} awards` : ''}</dd>
+   <dt>Cost share</dt><dd>${esc(o.cost)}</dd>
+   <dt>Eligible</dt><dd>${esc(o.elig)}</dd>
+   <dt>Opportunity #</dt><dd>${esc(o.number)}</dd>
+   <dt>Source updated</dt><dd>${agoText(SOURCES.find(s => s.id === o.source).minutesAgo)}</dd>
+  </dl>
+  <div class="desc">${esc(o.desc)}</div>
+  <p><a class="btn" href="#" onclick="alert('Opens the official posting');return false">View official posting ↗</a></p>
+  <p class="mute" style="font-size:12px">Compiled from official government sources. Verify eligibility and deadlines on the official posting.</p></div>`;
+}
+
+/* ---------- Variant A: dense table + drawer ---------- */
+function viewA(res) {
+  const rows = [...res.shown].sort(state.sort === 'title' ? (a, b) => a.title.localeCompare(b.title) : byClose);
+  const sel = OPPS.find(o => o.id === state.selected);
+  return chrome(`${filterControls('bar')}${hintFor(res)}
+  <div class="mute" style="margin-bottom:6px">${rows.length} opportunities · sorted by ${state.sort === 'title' ? 'title' : 'close date'} (click header to change)</div>
+  ${rows.length ? `<table><thead><tr><th data-sort="title">Title</th><th>Type</th><th>Status</th><th>Agency</th><th>Source</th><th data-sort="close">Closes</th><th>Award</th><th>Match</th></tr></thead><tbody>
+  ${rows.map(o => `<tr class="row ${o.id === state.selected ? 'sel' : ''} ${o.relevant ? '' : 'dim'}" data-open="${o.id}"><td><b>${esc(o.title)}</b>${filteredBadge(o)}</td><td>${typeTag(o.type)}</td><td>${statusTxt(o)}</td><td>${esc(o.agency)}</td><td>${esc(o.source)}</td><td>${closeTxt(o)}</td><td>${range(o)}</td><td>${matchKind(o) === 'required' ? esc(o.cost) : matchKind(o) === 'none' ? 'none' : '<span class="mute">not stated</span>'}</td></tr>`).join('')}
+  </tbody></table>` : '<div class="empty">No opportunities match.</div>'}
+  ${sel ? `<aside class="drawer">${detailHTML(sel, true)}</aside>` : ''}`);
+}
+
+/* ---------- Variant B: sidebar filters + cards + detail page ---------- */
+function viewB(res) {
+  const sel = OPPS.find(o => o.id === state.selected);
+  if (sel) return chrome(`<p><button class="link" data-close="1">← Back to results (${res.shown.length})</button></p><div style="max-width:760px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px">${detailHTML(sel, false)}</div>`);
+  const rows = [...res.shown].sort(byClose);
+  return chrome(`<div class="b-grid"><div class="side">${filterControls('side')}</div><div>
+  <div class="mute" style="margin-bottom:8px">${rows.length} opportunities, soonest deadline first</div>${hintFor(res)}
+  ${rows.length ? rows.map(o => `<div class="card" data-open="${o.id}" style="${o.relevant ? '' : 'opacity:.6'}"><h3>${esc(o.title)} ${filteredBadge(o)}</h3>
+   <div class="meta">${typeTag(o.type)} ${statusTxt(o)} <span>Closes: ${closeTxt(o)}</span> <span>Award: ${range(o)}</span></div>
+   <div class="mute" style="margin-top:4px;font-size:13px">${esc(o.agency)} · ${esc(o.source)}</div></div>`).join('') : '<div class="empty">No opportunities match.</div>'}
+  </div></div>`);
+}
+
+/* ---------- Variant C: grouped by deadline + split pane ---------- */
+function viewC(res) {
+  const groups = [['Closing within 14 days', o => { const d = dayDiff(o.close); return o.close && d >= 0 && d <= 14; }],
+    ['Closing in 15–60 days', o => { const d = dayDiff(o.close); return o.close && d > 14 && d <= 60; }],
+    ['Later', o => { const d = dayDiff(o.close); return o.close && d > 60; }],
+    ['Forecasted / no date / rolling', o => !o.close],
+    ['Already closed', o => o.close && dayDiff(o.close) < 0]];
+  const sel = OPPS.find(o => o.id === state.selected) || null;
+  const list = groups.map(([name, f]) => {
+    const items = res.shown.filter(f).sort(byClose);
+    return items.length ? `<div class="grp">${name} · ${items.length}</div>${items.map(o => `<div class="item ${o.id === state.selected ? 'sel' : ''}" data-open="${o.id}" style="${o.relevant ? '' : 'opacity:.6'}"><div class="tt">${esc(o.title)} ${filteredBadge(o)}</div><div style="font-size:13px">${typeTag(o.type)} ${statusTxt(o)} · ${closeTxt(o)}</div><div class="mute" style="font-size:12px">${esc(o.agency)}</div></div>`).join('')}` : '';
+  }).join('');
+  return chrome(`${filterControls('bar')}${hintFor(res)}<div class="c-grid"><div class="c-list">${list || '<div class="empty">No opportunities match.</div>'}</div>
+  <div class="c-detail">${sel ? detailHTML(sel, false) : '<div class="empty">Select an opportunity to see its detail here.</div>'}</div></div>`);
+}
+
+/* ---------- wiring ---------- */
+function render() {
+  const v = variant();
+  const res = filterOpps(OPPS, state);
+  const ae = document.activeElement, id = ae && ae.id, pos = ae && ae.selectionStart;
+  $('#app').innerHTML = { A: viewA, B: viewB, C: viewC }[v](res);
+  $('#vlabel').textContent = `${v} (${VARIANTS[v]})`;
+  document.title = `PROTOTYPE ${v} – GrantSearch`;
+  if (id) { const el = document.getElementById(id); if (el) { el.focus(); if (pos != null) el.setSelectionRange(pos, pos); } }
+}
+function setVariant(v) { const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); render(); }
+function cycle(d) { const k = Object.keys(VARIANTS); setVariant(k[(k.indexOf(variant()) + d + k.length) % k.length]); }
+$('#prev').onclick = () => cycle(-1); $('#next').onclick = () => cycle(1);
+document.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
+  if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1);
+});
+const app = $('#app');
+app.addEventListener('input', e => { const k = e.target.dataset.k; if (k === 'q') { state.q = e.target.value; render(); } });
+app.addEventListener('change', e => { const k = e.target.dataset.k; if (!k || k === 'q') return; state[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; render(); });
+app.addEventListener('click', e => {
+  const t = e.target.closest('[data-chip],[data-open],[data-close],[data-sort],button[data-set]'); if (!t) return;
+  if (t.dataset.chip) { const c = t.dataset.chip, i = state.chips.indexOf(c); i < 0 ? state.chips.push(c) : state.chips.splice(i, 1); }
+  else if (t.dataset.set) state[t.dataset.k] = true;
+  else if (t.dataset.open) state.selected = t.dataset.open;
+  else if (t.dataset.close) state.selected = null;
+  else if (t.dataset.sort) state.sort = t.dataset.sort;
+  render();
+});
+render();
+</script>
+</body>
+</html>
