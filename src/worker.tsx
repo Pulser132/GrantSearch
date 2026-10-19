@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Env } from "./env";
-import { ListPage, LoginPage } from "./pages";
+import { ListPage, LoginPage, type OpportunityRow } from "./pages";
+import { runSearch } from "./search";
 import { issueSession, passwordMatches, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS, verifySession } from "./session";
 
 export interface Email {
@@ -50,16 +51,19 @@ export function createWorker(deps: Deps): Worker {
   });
 
   app.get("/", async (c) => {
-    const { results } = await c.env.DB.prepare("SELECT id, title FROM opportunity ORDER BY title").all<{
-      id: string;
-      title: string;
-    }>();
+    const { results } = await c.env.DB.prepare(
+      `SELECT id, title, source, agency, funding_type, status, close_date, official_url
+       FROM opportunity WHERE relevant = 1
+       ORDER BY close_date IS NULL, close_date, title`,
+    ).all<OpportunityRow>();
     return c.html(<ListPage opportunities={results} />);
   });
 
   return {
     fetch: app.fetch,
-    // Jobs (search, detail, digest) arrive in later tickets.
-    async scheduled() {},
+    // The detail and digest jobs arrive in later tickets.
+    async scheduled(_controller, env) {
+      await runSearch(deps, env);
+    },
   };
 }
