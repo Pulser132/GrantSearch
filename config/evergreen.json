@@ -1,0 +1,112 @@
+[
+  {
+    "id": "usda-rd-wwd",
+    "name": "Water & Waste Disposal Loan & Grant Program",
+    "agency": "USDA Rural Development",
+    "level": "federal",
+    "fundingType": ["loan", "grant"],
+    "summary": "Loans, with grants combined where funds allow, for water and wastewater systems in rural areas and towns of 10,000 or fewer.",
+    "howItWorks": "rolling",
+    "nextWindow": "Applications accepted year-round (RD Apply or the local RD office).",
+    "url": "https://www.rd.usda.gov/programs-services/water-environmental-programs/water-waste-disposal-loan-grant-program-28",
+    "lastReviewed": "2026-10-19"
+  },
+  {
+    "id": "epa-wifia",
+    "name": "WIFIA (Water Infrastructure Finance and Innovation Act)",
+    "agency": "U.S. EPA",
+    "level": "federal",
+    "fundingType": ["loan"],
+    "summary": "Federal credit assistance (loans) for large water and wastewater projects. EPA invites letters of interest.",
+    "howItWorks": "rolling",
+    "nextWindow": "Letters of interest accepted; no fixed deadline stated.",
+    "url": "https://www.epa.gov/wifia",
+    "applyUrl": "https://www.epa.gov/wifia/how-apply-wifia-assistance",
+    "lastReviewed": "2026-10-19"
+  },
+  {
+    "id": "fema-hmgp",
+    "name": "Hazard Mitigation Grant Program (HMGP)",
+    "agency": "FEMA",
+    "level": "federal",
+    "fundingType": ["grant"],
+    "summary": "Mitigation grants available after a presidentially declared disaster. Local governments and special districts apply as subapplicants through the state, and need an approved mitigation plan.",
+    "howItWorks": "formula",
+    "nextWindow": "Opens only after a disaster declaration; ask PEMA (state hazard mitigation office).",
+    "url": "https://www.fema.gov/grants/mitigation/learn/hazard-mitigation",
+    "lastReviewed": "2026-10-19"
+  },
+  {
+    "id": "pennvest",
+    "name": "PENNVEST funding programs (incl. Clean Water State Revolving Fund)",
+    "agency": "PENNVEST",
+    "level": "state",
+    "fundingType": ["loan", "grant", "forgiveness"],
+    "summary": "Pennsylvania's main sewer financing vehicle. Low-cost loans, with grant or principal forgiveness possible by affordability. Traditional program, plus a Small Project program (loans up to $500,000, communities of 12,000 or fewer).",
+    "howItWorks": "quarterly-cutoff",
+    "nextWindow": "Application cut-off Oct 28, 2026, for the Jan 20, 2027 board meeting; next cut-off Feb 3, 2027.",
+    "url": "https://www.pa.gov/agencies/pennvest/programs-and-services/funding-programs",
+    "applyUrl": "https://www.pa.gov/services/pennvest/apply-for-pennvest-funding",
+    "lastReviewed": "2026-10-19"
+  },
+  {
+    "id": "pa-cdbg",
+    "name": "Community Development Block Grant (CDBG)",
+    "agency": "PA DCED",
+    "level": "state",
+    "fundingType": ["grant"],
+    "summary": "Federal block grant administered by DCED. Entitlement funds follow a formula; the competitive component has a $100,000 minimum request. Municipalities apply, so a project would go through a member municipality.",
+    "howItWorks": "annual-window",
+    "nextWindow": "Window not stated on the program page; check the guidelines.",
+    "url": "https://dced.pa.gov/programs/community-development-block-grant-cdbg/",
+    "lastReviewed": "2026-10-19"
+  },
+  {
+    "id": "pa-small-water-sewer",
+    "name": "PA Small Water and Sewer Program",
+    "agency": "PA DCED / Commonwealth Financing Authority",
+    "level": "state",
+    "fundingType": ["grant"],
+    "summary": "Grants for projects costing $30,000 to $500,000. Municipalities and municipal authorities are eligible.",
+    "howItWorks": "annual-window",
+    "nextWindow": "Listed as Closed on the CFA schedule (Nov 2025); no 2026 window found.",
+    "url": "https://dced.pa.gov/programs/pa-small-water-sewer/",
+    "lastReviewed": "2026-10-19"
+  },
+  {
+    "id": "pa-h2o",
+    "name": "H2O PA",
+    "agency": "PA DCED / Commonwealth Financing Authority",
+    "level": "state",
+    "fundingType": ["grant"],
+    "summary": "Grants of $500,000 to $20 million per project for water supply, sanitary sewer and storm water. Municipalities and municipal authorities are eligible.",
+    "howItWorks": "annual-window",
+    "nextWindow": "Listed as Closed on the CFA schedule (Nov 2025); no 2026 round found.",
+    "url": "https://dced.pa.gov/programs/h20-pa-water-supply-sanitary-sewer-storm-water-projects/",
+    "lastReviewed": "2026-10-19"
+  },
+  {
+    "id": "pa-lsa-statewide",
+    "name": "Local Share Account (LSA), Statewide",
+    "agency": "PA DCED / Commonwealth Financing Authority",
+    "level": "state",
+    "fundingType": ["grant"],
+    "summary": "Grants for projects in the public interest, including infrastructure. Municipal authorities are eligible. The Authority has won sewer funding from this program.",
+    "howItWorks": "annual-window",
+    "nextWindow": "Statewide window Sep 1 to Nov 30 annually, per the CFA schedule (Nov 2025). Confirm the current round.",
+    "url": "https://dced.pa.gov/programs/local-share-account-lsa-statewide/",
+    "lastReviewed": "2026-10-19"
+  },
+  {
+    "id": "pa-act13-sfp",
+    "name": "Sewage Facilities Program (Act 13)",
+    "agency": "PA DCED / Commonwealth Financing Authority",
+    "level": "state",
+    "fundingType": ["grant"],
+    "summary": "Grants up to $100,000 with a 50% match, for Act 537 sewage facilities planning only. Not for construction.",
+    "howItWorks": "annual-window",
+    "nextWindow": "Feb 1 to May 31 annually, per the CFA schedule (Nov 2025).",
+    "url": "https://dced.pa.gov/programs/sewage-facilities-program-sfp/",
+    "lastReviewed": "2026-10-19"
+  }
+]
