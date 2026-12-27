@@ -1,4 +1,6 @@
 import type { FC, PropsWithChildren } from "hono/jsx";
+import searchConfig from "../config/search.json";
+import { sameTerm } from "./textSearch";
 
 const Layout: FC<PropsWithChildren<{ title: string }>> = ({ title, children }) => (
   <html lang="en">
@@ -47,41 +49,89 @@ export function parseStatusFilter(value: string | undefined): StatusFilter {
   return value === "posted" || value === "forecasted" || value === "closed" ? value : "";
 }
 
-function listUrl(status: StatusFilter, showFilteredOut: boolean): string {
+export interface ListView {
+  status: StatusFilter;
+  showFilteredOut: boolean;
+  /** Free-text search, matched like one more chip. */
+  q: string;
+  chips: string[];
+}
+
+function listUrl({ status, showFilteredOut, q, chips }: ListView): string {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (showFilteredOut) params.set("filtered", "1");
+  if (q) params.set("q", q);
+  for (const chip of chips) params.append("chip", chip);
   return params.size ? `/?${params}` : "/";
 }
 
 const FUNDING_LABEL = { grant: "grant", loan: "loan", principal_forgiveness: "principal forgiveness" } as const;
 
-export const ListPage: FC<{ opportunities: OpportunityRow[]; status: StatusFilter; showFilteredOut: boolean }> = ({
+export const ListPage: FC<{ opportunities: OpportunityRow[]; view: ListView; hiddenMatches: number }> = ({
   opportunities,
-  status,
-  showFilteredOut,
+  view,
+  hiddenMatches,
 }) => (
   <Layout title="Grant opportunities">
     <h1>Grant opportunities</h1>
     <form method="get" action="/">
       <label>
+        Search <input type="search" name="q" value={view.q} />
+      </label>{" "}
+      <label>
+        Add keyword <input type="text" name="chip" />
+      </label>{" "}
+      <label>
         Status{" "}
         <select name="status">
           {Object.entries(STATUS_FILTERS).map(([value, label]) => (
-            <option value={value} selected={value === status}>
+            <option value={value} selected={value === view.status}>
               {label}
             </option>
           ))}
         </select>
       </label>
-      {showFilteredOut && <input type="hidden" name="filtered" value="1" />}
+      {view.chips.map((chip) => (
+        <input type="hidden" name="chip" value={chip} />
+      ))}
+      {view.showFilteredOut && <input type="hidden" name="filtered" value="1" />}
       <button type="submit">Apply</button>
     </form>
     <p>
-      <a href={listUrl(status, !showFilteredOut)} id="filtered-toggle">
-        {showFilteredOut ? "Hide filtered-out" : "Show filtered-out"}
+      Keywords:
+      {view.chips.map((chip, i) => (
+        <>
+          {" "}
+          <a href={listUrl({ ...view, chips: view.chips.filter((c) => c !== chip) })} id={`remove-chip-${i}`} aria-label={`Remove keyword ${chip}`}>
+            {chip} ×
+          </a>
+        </>
+      ))}
+      {searchConfig.terms
+        .filter((term) => !view.chips.some((chip) => sameTerm(chip, term)))
+        .map((term) => (
+          <>
+            {" "}
+            <a href={listUrl({ ...view, chips: [...view.chips, term] })} id={`add-chip-${term}`} aria-label={`Add keyword ${term}`}>
+              + {term}
+            </a>
+          </>
+        ))}
+    </p>
+    <p>
+      <a href={listUrl({ ...view, showFilteredOut: !view.showFilteredOut })} id="filtered-toggle">
+        {view.showFilteredOut ? "Hide filtered-out" : "Show filtered-out"}
       </a>
     </p>
+    {hiddenMatches > 0 && (
+      <p>
+        {hiddenMatches} more {hiddenMatches === 1 ? "match is" : "matches are"} filtered-out.{" "}
+        <a href={listUrl({ ...view, showFilteredOut: true })} id="include-filtered">
+          {hiddenMatches === 1 ? "Include it" : "Include them"}
+        </a>
+      </p>
+    )}
     {opportunities.length === 0 ? (
       <p>No opportunities to show.</p>
     ) : (

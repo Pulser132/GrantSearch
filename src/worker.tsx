@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Env } from "./env";
-import { ListPage, LoginPage, parseStatusFilter, type OpportunityRow } from "./pages";
+import { ListPage, LoginPage, parseStatusFilter, type ListView, type OpportunityRow } from "./pages";
 import { matchesRelevanceRule, runSearch } from "./search";
+import { matchesTerms, parseSearchText, parseChips } from "./textSearch";
 import { issueSession, passwordMatches, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS, verifySession } from "./session";
 
 export interface Email {
@@ -51,20 +52,35 @@ export function createWorker(deps: Deps): Worker {
   });
 
   app.get("/", async (c) => {
-    const status = parseStatusFilter(c.req.query("status"));
-    const showFilteredOut = c.req.query("filtered") === "1";
+    // The view lives only in the URL, so nothing is saved between visits.
+    const view: ListView = {
+      status: parseStatusFilter(c.req.query("status")),
+      showFilteredOut: c.req.query("filtered") === "1",
+      q: parseSearchText(c.req.query("q")),
+      chips: parseChips(c.req.queries("chip")),
+    };
     const { results } = await c.env.DB.prepare(
-      `SELECT id, title, program_title, source, agency, funding_type, status, close_date, official_url, applicant_types, relevant
+      `SELECT id, title, program_title, source, agency, funding_type, status, close_date, official_url, applicant_types, relevant, description
        FROM opportunity WHERE status IN (SELECT value FROM json_each(?))
        ORDER BY close_date IS NULL, close_date, title`,
     )
-      .bind(JSON.stringify(status === "" ? ["posted", "forecasted"] : [status]))
-      .all<Omit<OpportunityRow, "filtered_out"> & { program_title: string | null; applicant_types: string | null; relevant: number }>();
+      .bind(JSON.stringify(view.status === "" ? ["posted", "forecasted"] : [view.status]))
+      .all<
+        Omit<OpportunityRow, "filtered_out"> & {
+          program_title: string | null;
+          description: string | null;
+          applicant_types: string | null;
+          relevant: number;
+        }
+      >();
+    const terms = view.q ? [view.q, ...view.chips] : view.chips;
+    const matches = results.filter((r) => matchesTerms(terms, [r.title, r.description, r.program_title]));
     // Closed records are never `relevant`, so judge them on the rest of the rule.
-    const rows = results.map((r) => ({ ...r, filtered_out: r.status === "closed" ? !matchesRelevanceRule(r) : r.relevant !== 1 }));
-    return c.html(
-      <ListPage opportunities={showFilteredOut ? rows : rows.filter((r) => !r.filtered_out)} status={status} showFilteredOut={showFilteredOut} />,
-    );
+    const rows = matches.map((r) => ({ ...r, filtered_out: r.status === "closed" ? !matchesRelevanceRule(r) : r.relevant !== 1 }));
+    const shown = view.showFilteredOut ? rows : rows.filter((r) => !r.filtered_out);
+    // Only a search offers its hidden matches; the plain list has the toggle for that.
+    const hiddenMatches = terms.length ? rows.length - shown.length : 0;
+    return c.html(<ListPage opportunities={shown} view={view} hiddenMatches={hiddenMatches} />);
   });
 
   // Transport spike (#12): lets a signed-in owner prove the deployed sender works.
