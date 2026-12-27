@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Env } from "./env";
-import { ListPage, LoginPage, type OpportunityRow } from "./pages";
-import { runSearch } from "./search";
+import { ListPage, LoginPage, parseStatusFilter, type OpportunityRow } from "./pages";
+import { matchesRelevanceRule, runSearch } from "./search";
 import { issueSession, passwordMatches, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS, verifySession } from "./session";
 
 export interface Email {
@@ -51,12 +51,20 @@ export function createWorker(deps: Deps): Worker {
   });
 
   app.get("/", async (c) => {
+    const status = parseStatusFilter(c.req.query("status"));
+    const showFilteredOut = c.req.query("filtered") === "1";
     const { results } = await c.env.DB.prepare(
-      `SELECT id, title, source, agency, funding_type, status, close_date, official_url
-       FROM opportunity WHERE relevant = 1
+      `SELECT id, title, program_title, source, agency, funding_type, status, close_date, official_url, applicant_types, relevant
+       FROM opportunity WHERE status IN (SELECT value FROM json_each(?))
        ORDER BY close_date IS NULL, close_date, title`,
-    ).all<OpportunityRow>();
-    return c.html(<ListPage opportunities={results} />);
+    )
+      .bind(JSON.stringify(status === "" ? ["posted", "forecasted"] : [status]))
+      .all<Omit<OpportunityRow, "filtered_out"> & { program_title: string | null; applicant_types: string | null; relevant: number }>();
+    // Closed records are never `relevant`, so judge them on the rest of the rule.
+    const rows = results.map((r) => ({ ...r, filtered_out: r.status === "closed" ? !matchesRelevanceRule(r) : r.relevant !== 1 }));
+    return c.html(
+      <ListPage opportunities={showFilteredOut ? rows : rows.filter((r) => !r.filtered_out)} status={status} showFilteredOut={showFilteredOut} />,
+    );
   });
 
   // Transport spike (#12): lets a signed-in owner prove the deployed sender works.

@@ -68,7 +68,8 @@ function parseHit(raw: any, queriedStatus: (typeof STATUSES)[number]): Hit {
   };
 }
 
-async function fetchStatus(deps: Deps, status: (typeof STATUSES)[number]): Promise<Hit[]> {
+/** `complete` is false when the source returned fewer records than it said it had. */
+async function fetchStatus(deps: Deps, status: (typeof STATUSES)[number]): Promise<{ hits: Hit[]; complete: boolean }> {
   const hits: Hit[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
     const res = await deps.fetchUpstream(SEARCH_URL, {
@@ -88,19 +89,27 @@ async function fetchStatus(deps: Deps, status: (typeof STATUSES)[number]): Promi
       throw new Error(`Grants.gov search failed: ${body?.msg ?? "unexpected response"}`);
     }
     hits.push(...body.data.oppHits.map((h: unknown) => parseHit(h, status)));
-    if (body.data.oppHits.length === 0 || hits.length >= body.data.hitCount) return hits;
+    if (body.data.oppHits.length === 0 || hits.length >= body.data.hitCount) {
+      // Counted by id: a record repeated across pages means another one was skipped.
+      return { hits, complete: new Set(hits.map((h) => h.id)).size >= body.data.hitCount };
+    }
   }
   throw new Error("Grants.gov search returned too many pages");
 }
 
-/** Relevant: eligible applicant, actionable status, keyword in the title or program title. */
-export function isRelevant(o: {
+interface RelevanceFields {
   title: string;
   program_title: string | null;
-  status: string;
   applicant_types: string | null;
-}): boolean {
-  if (o.status !== "forecasted" && o.status !== "posted") return false;
+}
+
+/** Relevant: actionable status and a match on the rest of the relevance rule. */
+export function isRelevant(o: RelevanceFields & { status: string }): boolean {
+  return (o.status === "forecasted" || o.status === "posted") && matchesRelevanceRule(o);
+}
+
+/** The relevance rule apart from status: eligible applicant, keyword in the title or program title. */
+export function matchesRelevanceRule(o: RelevanceFields): boolean {
   // Applicant types arrive with detail; until then the search result alone cannot rule a record out.
   if (o.applicant_types !== null) {
     const types: string[] = JSON.parse(o.applicant_types);
@@ -135,6 +144,22 @@ async function upsert(db: D1Database, hits: Hit[], nowIso: string) {
   );
 }
 
+/** Close dates are calendar days in Eastern time; a record stays open through its close date. */
+function easternDate(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+async function closePastDate(db: D1Database, today: string) {
+  await db.prepare("UPDATE opportunity SET status = 'closed' WHERE status <> 'closed' AND close_date < ?").bind(today).run();
+}
+
+async function closeMissing(db: D1Database, seenIds: string[]) {
+  await db
+    .prepare("UPDATE opportunity SET status = 'closed' WHERE status <> 'closed' AND id NOT IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(seenIds))
+    .run();
+}
+
 async function recomputeRelevance(db: D1Database, nowIso: string) {
   const { results } = await db
     .prepare("SELECT id, title, program_title, status, applicant_types, relevant FROM opportunity")
@@ -148,13 +173,23 @@ async function recomputeRelevance(db: D1Database, nowIso: string) {
 
 /** The hourly Search job. A failing status leaves stored data untouched and never blocks the other. */
 export async function runSearch(deps: Deps, env: Env): Promise<void> {
-  const nowIso = deps.now().toISOString();
+  const now = deps.now();
+  const nowIso = now.toISOString();
+  const seenIds: string[] = [];
+  let sawEverything = true;
   for (const status of STATUSES) {
     try {
-      await upsert(env.DB, await fetchStatus(deps, status), nowIso);
+      const { hits, complete } = await fetchStatus(deps, status);
+      await upsert(env.DB, hits, nowIso);
+      seenIds.push(...hits.map((h) => h.id));
+      sawEverything &&= complete;
     } catch (err) {
+      sawEverything = false;
       console.error(`search (${status}) failed:`, err);
     }
   }
+  // A record can move between statuses, so it is only missing if both searches came back whole.
+  if (sawEverything) await closeMissing(env.DB, seenIds);
+  await closePastDate(env.DB, easternDate(now));
   await recomputeRelevance(env.DB, nowIso);
 }
